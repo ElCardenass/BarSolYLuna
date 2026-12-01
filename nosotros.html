@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sobre Nosotros | Bar Sol y Luna - Ibagué</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Kaushan+Script&family=Montserrat:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css" />
+  <script crossorigin src="https://unpkg.com/react@18.3.1/umd/react.development.js" onerror="var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.development.js';document.head.appendChild(s);"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" onerror="var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.development.js';document.head.appendChild(s);"></script>
+  <script src="https://unpkg.com/@babel/standalone@7.25.6/babel.min.js" onerror="var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@babel/standalone@7.25.6/babel.min.js';document.head.appendChild(s);"></script>
+</head>
+<body>
+  <div id="root">
+    <div style="padding: 40px; color: #90e0ef; font-family: sans-serif; text-align: center;">
+      Cargando Bar Sol y Luna...
+    </div>
+  </div>
+  <script>
+    window.PAGINA_ACTUAL = "nosotros";
+    window.addEventListener("load", function() {
+      setTimeout(function() {
+        if (!window.React || !window.ReactDOM) {
+          var root = document.getElementById("root");
+          if (root && root.innerText.indexOf("Cargando Bar Sol y Luna") !== -1) {
+            root.innerHTML = '<div style="max-width:600px;margin:60px auto;padding:24px;border:1px solid #00a8e8;border-radius:12px;background:#071d3d;color:#e0f2fe;font-family:sans-serif;text-align:center;"><h3 style="color:#90e0ef;margin-bottom:10px;">No se pudo cargar React desde internet</h3><p style="font-size:14px;line-height:1.5;">Revisa tu conexión a internet o si un bloqueador/firewall está bloqueando <strong>unpkg.com</strong> o <strong>jsdelivr.net</strong> (puedes verlo en la pestaña <strong>Console</strong> o <strong>Network</strong> con F12).</p></div>';
+          }
+        }
+      }, 2500);
+    });
+  </script>
+  <script type="text/babel" src="app.js"></script>
+</body>
+</html>
