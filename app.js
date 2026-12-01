@@ -170,7 +170,7 @@ const DEFAULT_TARJETAS_CARTA = [
     titulo: "Cervezas",
     subtitulo: "Nacionales e importadas",
     filtroGrupo: "Cervezas",
-    imgSrc: "FotoSYL_Cervezas.jpeg",
+    imgSrc: "",
     imgLabel: "ESPACIO IMAGEN: Cervezas"
   },
   {
@@ -236,6 +236,55 @@ function guardarStorage(clave, valor) {
     console.warn("No se pudo guardar en localStorage (posible límite de tamaño de imagen):", err);
   }
 }
+
+// ================= SINCRONIZACIÓN GLOBAL EN LA NUBE (FIREBASE REALTIME DB) =================
+const CLAVE_FIREBASE_URL = "firebase_db_url_bar_syl";
+
+function obtenerFirebaseDbUrl() {
+  const desdeWindow = (typeof window !== "undefined" && window.FIREBASE_DB_URL) ? String(window.FIREBASE_DB_URL).trim() : "";
+  const desdeStorage = leerStorage(CLAVE_FIREBASE_URL, "");
+  const raw = (desdeWindow || desdeStorage || "").trim().replace(/\/+$/, "");
+  return raw;
+}
+
+function guardarFirebaseDbUrl(url) {
+  const limpia = String(url || "").trim().replace(/\/+$/, "");
+  guardarStorage(CLAVE_FIREBASE_URL, limpia);
+}
+
+async function cargarEstadoNube() {
+  const baseUrl = obtenerFirebaseDbUrl();
+  if (!baseUrl) return null;
+  try {
+    const resp = await fetch(`${baseUrl}/bar_sol_y_luna.json`, { cache: "no-store" });
+    if (!resp.ok) return null;
+    const data = await resp.json();
+    return data && typeof data === "object" ? data : null;
+  } catch (err) {
+    console.warn("No se pudo leer desde la nube:", err);
+    return null;
+  }
+}
+
+async function guardarEstadoNube(payload) {
+  const baseUrl = obtenerFirebaseDbUrl();
+  if (!baseUrl) return { ok: false, motivo: "sin_url" };
+  try {
+    const resp = await fetch(`${baseUrl}/bar_sol_y_luna.json`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    if (!resp.ok) {
+      return { ok: false, motivo: `http_${resp.status}` };
+    }
+    return { ok: true };
+  } catch (err) {
+    console.warn("Error guardando en la nube:", err);
+    return { ok: false, motivo: "red" };
+  }
+}
+
 
 // ================= NAVBAR MULTIPÁGINA =================
 function Navbar({ paginaActual, whatsappUrl, logoSrc }) {
@@ -356,7 +405,7 @@ function AboutPage({ nosotrosSrc, onAbrirModal }) {
             className="btn-azul"
             onClick={() => onAbrirModal(
               "Conoce más de Bar Sol y Luna",
-              "Ubicados en el Barrio Alberto Lleras (Manzana C Casa 19), abrimos todos los días desde las 10:00 a.m. Contamos con pantalla gigante para partidos, música variada y el mejor surtido de bebidas frías."
+              "Ubicados en el Barrio Alberto Lleras (Manzana C Casa 19), abrimos todos los días desde las 4:00 p.m. Contamos con pantalla gigante para partidos, música variada y el mejor surtido de bebidas frías."
             )}
           >
             Conoce más de nosotros ➔
@@ -688,7 +737,7 @@ function ContactPage() {
           <div>
             <h3 className="titulo-cursiva" style={{ fontSize: '28px', color: 'var(--azul-hielo)', marginBottom: '12px' }}>Información del Local</h3>
             <p style={{ marginBottom: '10px', fontSize: '14px' }}><strong>📍 Dirección:</strong> Manzana C Casa 19, Barrio Alberto Lleras, Ibagué, Tolima</p>
-            <p style={{ marginBottom: '10px', fontSize: '14px' }}><strong>🕒 Horario:</strong> Lunes a Domingo desde las 10:00 a.m.</p>
+            <p style={{ marginBottom: '10px', fontSize: '14px' }}><strong>🕒 Horario:</strong> Lunes a Domingo desde las 4:00 p.m.</p>
             <p style={{ marginBottom: '10px', fontSize: '14px' }}><strong>📞 Teléfono / WhatsApp:</strong> +57 310 790 3070</p>
           </div>
 
@@ -715,6 +764,8 @@ function AdminPage({
   menuCategorias,
   setMenuCategorias,
   onRestaurarTodo,
+  onPublicarNubeManual,
+  estadoNube,
   onAbrirModal
 }) {
   const [autenticado, setAutenticado] = useState(() => leerStorage("admin_autenticado_syl", false));
@@ -834,7 +885,7 @@ function AdminPage({
             <input
               type="password"
               className="admin-input"
-              placeholder="Escribe la clave"
+              placeholder="Escribe la clave (ej: solyluna2026)"
               value={claveInput}
               onChange={(e) => setClaveInput(e.target.value)}
               required
@@ -889,6 +940,12 @@ function AdminPage({
           onClick={() => setPestanaAdmin("precios")}
         >
           💲 Lista de Precios y Carta
+        </button>
+        <button
+          className={`chip-filtro ${pestanaAdmin === "nube" ? "activo" : ""}`}
+          onClick={() => setPestanaAdmin("nube")}
+        >
+          ☁️ Sincronización Global (Todos los visitantes)
         </button>
       </div>
 
@@ -1163,6 +1220,52 @@ function AdminPage({
   );
 }
 
+
+      {pestanaAdmin === "nube" && (
+        <div className="admin-card" style={{ gap: "18px" }}>
+          <h3 className="titulo-cursiva" style={{ fontSize: "26px", color: "var(--azul-hielo)" }}>
+            ☁️ Publicar Cambios para Todos los Visitantes (Base de Datos en la Nube)
+          </h3>
+          <p style={{ fontSize: "13px", color: "#cde8ff" }}>
+            Conecta la URL de tu <strong>Firebase Realtime Database</strong> (por ejemplo{" "}
+            <code>https://tu-proyecto-default-rtdb.firebaseio.com</code>) para que cualquier cambio en fotos o precios
+            se guarde en la nube y aparezca en cualquier computador o celular que abra el sitio en GitHub Pages.
+          </p>
+          <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", alignItems: "center" }}>
+            <input
+              type="url"
+              className="admin-input"
+              style={{ flex: "1 1 320px" }}
+              placeholder="https://tu-proyecto-default-rtdb.firebaseio.com"
+              defaultValue={obtenerFirebaseDbUrl()}
+              id="input-firebase-db-url"
+            />
+            <button
+              type="button"
+              className="btn-azul"
+              onClick={async () => {
+                const val = document.getElementById("input-firebase-db-url")?.value || "";
+                guardarFirebaseDbUrl(val);
+                const res = await onPublicarNubeManual();
+                if (res && res.ok) {
+                  onAbrirModal("Publicado en la nube", "¡Listo! Tus fotos y precios actuales ya se guardaron en la nube y serán visibles para todos los visitantes.");
+                } else {
+                  onAbrirModal("Revisa la URL de la nube", "Verifica que la URL de Firebase Realtime Database sea correcta y que las reglas permitan lectura/escritura pública o configura el proyecto.");
+                }
+              }}
+            >
+              ☁️ Guardar URL y Publicar Ahora
+            </button>
+          </div>
+          <div style={{ fontSize: "12px", color: "#90e0ef" }}>
+            Estado actual: <strong>{estadoNube || (obtenerFirebaseDbUrl() ? "URL configurada" : "Solo local (sin URL de nube configurada)")}</strong>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
 // ================= FOOTER =================
 function Footer({ whatsappUrl, logoSrc }) {
   return (
@@ -1194,14 +1297,23 @@ function Footer({ whatsappUrl, logoSrc }) {
         <div className="footer-col">
           <h4>🕒 Horario de atención</h4>
           <p>Lunes a Domingo</p>
-          <p>Desde las 10:00 a.m.</p>
+          <p>Desde las 4:00 p.m.</p>
           <p style={{ marginTop: '8px' }}><strong>📞 +57 310 790 3070</strong></p>
         </div>
 
         <div className="footer-col">
-          <h4>Síguenos en redes</h4>
+          <h4>Síguenos en nuestras redes</h4>
           <div className="social-icons">
-            <a href="https://www.instagram.com/barsol.luna?hvrq=MW9lNmd5cnUyOTh5NA==" className="social-circle">IG</a>
+            <a
+              href="https://www.instagram.com/barsol.luna?hvrq=MW9lNmd5cnUyOTh5NA=="
+              target="_blank"
+              rel="noreferrer"
+              className="social-circle"
+              title="Instagram Bar Sol y Luna"
+              aria-label="Instagram Bar Sol y Luna"
+            >
+              ig
+            </a>
           </div>
           <a href={whatsappUrl} target="_blank" rel="noreferrer" className="btn-azul" style={{ marginTop: "6px" }}>WhatsApp</a>
         </div>
@@ -1217,14 +1329,63 @@ function SitioWebApp({ paginaActual }) {
   const [tarjetasCarta, setTarjetasCarta] = useState(() => leerStorage("tarjetas_carta_bar_syl", DEFAULT_TARJETAS_CARTA));
   const [fotosGaleria, setFotosGaleria] = useState(() => leerStorage("fotos_galeria_bar_syl", DEFAULT_FOTOS_GALERIA));
   const [menuCategorias, setMenuCategorias] = useState(() => leerStorage("menu_categorias_bar_syl", DEFAULT_MENU_CATEGORIAS));
+  const [nubeLista, setNubeLista] = useState(false);
+  const [estadoNube, setEstadoNube] = useState("");
   const [modalInfo, setModalInfo] = useState(null);
   const telefono = "573107903070";
 
+  useEffect(() => {
+    let activo = true;
+    cargarEstadoNube().then((data) => {
+      if (!activo) return;
+      if (data) {
+        if (data.fotosSitio) {
+          setFotosSitio(data.fotosSitio);
+          guardarStorage("fotos_sitio_bar_syl", data.fotosSitio);
+        }
+        if (data.tarjetasCarta) {
+          setTarjetasCarta(data.tarjetasCarta);
+          guardarStorage("tarjetas_carta_bar_syl", data.tarjetasCarta);
+        }
+        if (data.fotosGaleria) {
+          setFotosGaleria(data.fotosGaleria);
+          guardarStorage("fotos_galeria_bar_syl", data.fotosGaleria);
+        }
+        if (data.menuCategorias) {
+          setMenuCategorias(data.menuCategorias);
+          guardarStorage("menu_categorias_bar_syl", data.menuCategorias);
+        }
+        setEstadoNube("Sincronizado con la nube");
+      }
+      setNubeLista(true);
+    });
+    return () => { activo = false; };
+  }, []);
+
   useEffect(() => guardarStorage("pedido_bar_syl", pedido), [pedido]);
-  useEffect(() => guardarStorage("fotos_sitio_bar_syl", fotosSitio), [fotosSitio]);
-  useEffect(() => guardarStorage("tarjetas_carta_bar_syl", tarjetasCarta), [tarjetasCarta]);
-  useEffect(() => guardarStorage("fotos_galeria_bar_syl", fotosGaleria), [fotosGaleria]);
-  useEffect(() => guardarStorage("menu_categorias_bar_syl", menuCategorias), [menuCategorias]);
+
+  useEffect(() => {
+    guardarStorage("fotos_sitio_bar_syl", fotosSitio);
+    guardarStorage("tarjetas_carta_bar_syl", tarjetasCarta);
+    guardarStorage("fotos_galeria_bar_syl", fotosGaleria);
+    guardarStorage("menu_categorias_bar_syl", menuCategorias);
+
+    if (nubeLista && obtenerFirebaseDbUrl()) {
+      guardarEstadoNube({ fotosSitio, tarjetasCarta, fotosGaleria, menuCategorias }).then((res) => {
+        if (res.ok) {
+          setEstadoNube("Publicado en la nube para todos los visitantes");
+        }
+      });
+    }
+  }, [fotosSitio, tarjetasCarta, fotosGaleria, menuCategorias, nubeLista]);
+
+  const publicarNubeManual = async () => {
+    const res = await guardarEstadoNube({ fotosSitio, tarjetasCarta, fotosGaleria, menuCategorias });
+    if (res.ok) {
+      setEstadoNube("Publicado en la nube para todos los visitantes");
+    }
+    return res;
+  };
 
   const restaurarTodo = () => {
     setFotosSitio(DEFAULT_FOTOS_SITIO);
@@ -1235,6 +1396,14 @@ function SitioWebApp({ paginaActual }) {
     localStorage.removeItem("tarjetas_carta_bar_syl");
     localStorage.removeItem("fotos_galeria_bar_syl");
     localStorage.removeItem("menu_categorias_bar_syl");
+    if (obtenerFirebaseDbUrl()) {
+      guardarEstadoNube({
+        fotosSitio: DEFAULT_FOTOS_SITIO,
+        tarjetasCarta: DEFAULT_TARJETAS_CARTA,
+        fotosGaleria: DEFAULT_FOTOS_GALERIA,
+        menuCategorias: DEFAULT_MENU_CATEGORIAS
+      });
+    }
   };
 
   const agregarAlPedido = (producto) => setPedido((prev) => [...prev, producto]);
@@ -1290,6 +1459,8 @@ function SitioWebApp({ paginaActual }) {
             menuCategorias={menuCategorias}
             setMenuCategorias={setMenuCategorias}
             onRestaurarTodo={restaurarTodo}
+            onPublicarNubeManual={publicarNubeManual}
+            estadoNube={estadoNube}
             onAbrirModal={(titulo, texto) => setModalInfo({ titulo, texto })}
           />
         )}
